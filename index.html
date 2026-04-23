@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trouble Thief Localizer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #16213e;
+      border-bottom: 2px solid #0f3460;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      color: #e94560;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .progress {
+      font-size: 0.85rem;
+      color: #a0a0b8;
+    }
+
+    .progress strong {
+      color: #e94560;
+    }
+
+    button {
+      background: #e94560;
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1.2rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #c73650;
+    }
+
+    button:disabled {
+      background: #555;
+      cursor: default;
+    }
+
+    /* Upload screen */
+    #upload-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 80vh;
+      gap: 1.5rem;
+    }
+
+    .drop-zone {
+      width: 420px;
+      max-width: 90vw;
+      padding: 3rem 2rem;
+      border: 2px dashed #0f3460;
+      border-radius: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: #e94560;
+      background: rgba(233, 69, 96, 0.05);
+    }
+
+    .drop-zone p {
+      margin-bottom: 1rem;
+      color: #a0a0b8;
+    }
+
+    .drop-zone .hint {
+      font-size: 0.8rem;
+      color: #666;
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    /* Editor */
+    #editor-screen {
+      display: none;
+      padding: 1rem 2rem 3rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .entry {
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #2a2a4a;
+    }
+
+    .entry-key {
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #e94560;
+      margin-bottom: 0.35rem;
+      word-break: break-all;
+    }
+
+    .entry-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+
+    .entry-original {
+      font-size: 0.9rem;
+      color: #ccc;
+      padding: 0.45rem 0.6rem;
+      background: #16213e;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      white-space: pre-wrap;
+    }
+
+    .entry input {
+      width: 100%;
+      font-size: 0.9rem;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      background: #16213e;
+      color: #e0e0e0;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .entry input:focus {
+      border-color: #e94560;
+    }
+
+    .entry input.filled {
+      border-color: #2ecc71;
+    }
+
+    button.btn-danger {
+      background: #555;
+    }
+
+    button.btn-danger:hover {
+      background: #c73650;
+    }
+
+    #download-bar {
+      display: none;
+      position: sticky;
+      bottom: 0;
+      background: #16213e;
+      border-top: 2px solid #0f3460;
+      padding: 0.75rem 2rem;
+      text-align: center;
+    }
+
+    .filename-input {
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      color: #e0e0e0;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.9rem;
+      margin-right: 0.5rem;
+      width: 260px;
+    }
+
+    .filename-input:focus {
+      outline: none;
+      border-color: #e94560;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>Trouble Thief Localizer</h1>
+    <div class="header-actions">
+      <span id="progress" class="progress"></span>
+      <button id="btn-clear" style="display:none" class="btn-danger" onclick="clearStorage()">Clear</button>
+      <button id="btn-new" style="display:none" onclick="resetApp()">New File</button>
+    </div>
+  </header>
+
+  <div id="upload-screen">
+    <div class="drop-zone" id="drop-zone">
+      <p>Drop the source localization file here</p>
+      <button onclick="document.getElementById('file-input').click()">Browse files</button>
+      <p class="hint">TT_loc_*.txt — defines the keys and original text</p>
+    </div>
+    <div class="drop-zone" id="drop-zone-translation">
+      <p>Already have a translation? Drop it here (optional)</p>
+      <button onclick="document.getElementById('file-input-translation').click()">Browse files</button>
+      <p class="hint">Pre-fills inputs with existing translations</p>
+    </div>
+    <input type="file" id="file-input" accept=".txt">
+    <input type="file" id="file-input-translation" accept=".txt" style="display:none">
+  </div>
+
+  <div id="editor-screen"></div>
+
+  <div id="download-bar">
+    <input type="text" id="output-filename" class="filename-input" placeholder="output filename">
+    <button id="btn-download" onclick="downloadFile()">Download Translation</button>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "localizer_session";
+    let lines = [];
+    let pendingTranslationFile = null;
+
+    // Upload handling
+    const dropZone = document.getElementById("drop-zone");
+    const dropZoneTranslation = document.getElementById("drop-zone-translation");
+    const fileInput = document.getElementById("file-input");
+    const fileInputTranslation = document.getElementById("file-input-translation");
+
+    function setupDropZone(zone, onFile) {
+      zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        if (e.dataTransfer.files.length) onFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    setupDropZone(dropZone, handleSourceFile);
+    setupDropZone(dropZoneTranslation, handleTranslationFile);
+    fileInput.addEventListener("change", () => { if (fileInput.files.length) handleSourceFile(fileInput.files[0]); });
+    fileInputTranslation.addEventListener("change", () => { if (fileInputTranslation.files.length) handleTranslationFile(fileInputTranslation.files[0]); });
+
+    const ENTRY_RE = /^_LocDatabase\[\$\s*"([^"]+)"\]\s*=\s*"((?:[^"\\]|\\.)*)"\s*;/;
+
+    function handleTranslationFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingTranslationFile = reader.result;
+        dropZoneTranslation.querySelector("p").textContent = `✓ ${file.name}`;
+        dropZoneTranslation.style.borderColor = "#2ecc71";
+      };
+      reader.readAsText(file);
+    }
+
+    function handleSourceFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        parseFile(reader.result);
+        const translations = pendingTranslationFile ? parseTranslations(pendingTranslationFile) : {};
+        buildEditor(translations);
+        suggestFilename(file.name);
+        saveToStorage();
+      };
+      reader.readAsText(file);
+    }
+
+    function parseFile(text) {
+      lines = [];
+      for (const raw of text.split("\n")) {
+        const trimmed = raw.trimEnd();
+        const m = trimmed.match(ENTRY_RE);
+        if (m) {
+          lines.push({ type: "entry", key: m[1], value: m[2], raw: trimmed });
+        } else if (trimmed.startsWith("//")) {
+          lines.push({ type: "comment", text: trimmed });
+        } else {
+          lines.push({ type: "blank", raw: trimmed });
+        }
+      }
+    }
+
+    function parseTranslations(text) {
+      const map = {};
+      for (const raw of text.split("\n")) {
+        const m = raw.trimEnd().match(ENTRY_RE);
+        if (m) map[m[1]] = m[2];
+      }
+      return map;
+    }
+
+    function buildEditor(savedTranslations) {
+      const editor = document.getElementById("editor-screen");
+      editor.innerHTML = "";
+
+      for (const line of lines) {
+        if (line.type !== "entry") continue;
+
+        const row = document.createElement("div");
+        row.className = "entry";
+
+        const keyEl = document.createElement("div");
+        keyEl.className = "entry-key";
+        keyEl.textContent = line.key;
+
+        const entryRow = document.createElement("div");
+        entryRow.className = "entry-row";
+
+        const origEl = document.createElement("div");
+        origEl.className = "entry-original";
+        origEl.textContent = line.value;
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.placeholder = "Translation…";
+        input.dataset.key = line.key;
+
+        if (savedTranslations && savedTranslations[line.key]) {
+          input.value = savedTranslations[line.key];
+          input.classList.add("filled");
+        }
+
+        input.addEventListener("input", () => {
+          input.classList.toggle("filled", input.value.length > 0);
+          updateProgress();
+          saveToStorage();
+        });
+
+        entryRow.appendChild(origEl);
+        entryRow.appendChild(input);
+        row.appendChild(keyEl);
+        row.appendChild(entryRow);
+        editor.appendChild(row);
+      }
+
+      document.getElementById("upload-screen").style.display = "none";
+      editor.style.display = "block";
+      document.getElementById("download-bar").style.display = "block";
+      document.getElementById("btn-new").style.display = "inline-block";
+      document.getElementById("btn-clear").style.display = "inline-block";
+      updateProgress();
+    }
+
+    function suggestFilename(originalName) {
+      const el = document.getElementById("output-filename");
+      el.value = originalName.replace(/(_[A-Z]{3})(\.txt)$/i, "_NEW$2");
+    }
+
+    function updateProgress() {
+      const inputs = document.querySelectorAll("#editor-screen .entry input");
+      const total = inputs.length;
+      const filled = Array.from(inputs).filter((i) => i.value.length > 0).length;
+      document.getElementById("progress").innerHTML = `<strong>${filled}</strong> / ${total} translated`;
+    }
+
+    function downloadFile() {
+      const translationMap = getTranslationMap();
+      const outputLines = [];
+
+      for (const line of lines) {
+        if (line.type === "entry") {
+          const translated = translationMap[line.key] || line.value;
+          outputLines.push(`_LocDatabase[$ "${line.key}"] = "${translated}";`);
+        } else if (line.type === "comment") {
+          outputLines.push(line.text);
+        } else {
+          outputLines.push(line.raw);
+        }
+      }
+
+      const blob = new Blob([outputLines.join("\n")], { type: "text/plain" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = document.getElementById("output-filename").value || "TT_loc_NEW.txt";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function getTranslationMap() {
+      const map = {};
+      for (const input of document.querySelectorAll("#editor-screen .entry input")) {
+        if (input.value) map[input.dataset.key] = input.value;
+      }
+      return map;
+    }
+
+    // localStorage persistence
+    function saveToStorage() {
+      const session = {
+        lines,
+        translations: getTranslationMap(),
+        filename: document.getElementById("output-filename").value,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    }
+
+    function loadFromStorage() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const session = JSON.parse(raw);
+        if (!session.lines || !session.lines.length) return;
+        lines = session.lines;
+        buildEditor(session.translations || {});
+        document.getElementById("output-filename").value = session.filename || "";
+      } catch { /* ignore corrupt data */ }
+    }
+
+    function clearStorage() {
+      localStorage.removeItem(STORAGE_KEY);
+      resetApp();
+    }
+
+    function resetApp() {
+      lines = [];
+      pendingTranslationFile = null;
+      document.getElementById("editor-screen").style.display = "none";
+      document.getElementById("editor-screen").innerHTML = "";
+      document.getElementById("download-bar").style.display = "none";
+      document.getElementById("upload-screen").style.display = "flex";
+      document.getElementById("btn-new").style.display = "none";
+      document.getElementById("btn-clear").style.display = "none";
+      document.getElementById("progress").innerHTML = "";
+      fileInput.value = "";
+      fileInputTranslation.value = "";
+      dropZoneTranslation.querySelector("p").textContent = "Already have a translation? Drop it here (optional)";
+      dropZoneTranslation.style.borderColor = "";
+    }
+
+    // Restore previous session on load
+    loadFromStorage();
+  </script>
+
+</body>
+
+</html>
